@@ -12,6 +12,9 @@ client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
 
 app = FastAPI()
 
+from face_routes import router as face_router
+app.include_router(face_router)
+
 
 @app.get("/health")
 def health():
