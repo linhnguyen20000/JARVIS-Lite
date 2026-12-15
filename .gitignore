@@ -25,6 +25,9 @@
 models/
 people.db
 photos/
+eval_photos/
+eval_factors/
+out.jpg
 
 # By default unity supports Blender asset imports, *.blend1 blender files do not need to be commited to version control.
 *.blend1
@@ -114,4 +117,6 @@ InitTestScene*.unity*
 
 debug_recv.png
 
-__pycache__*
+__pycache__/
+
+*.pyc

@@ -8,8 +8,6 @@ import os
 import sqlite3
 import threading
 
-#silent warnings
-os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")
 import cv2
 import numpy as np
 
@@ -105,6 +103,15 @@ class FaceService:
                 )
             ]
 
+    def set_info(self, name, info):
+        """Replace the text shown for an existing person. Returns False if not found."""
+        with self._connect() as conn:
+            changed = conn.execute(
+                "UPDATE people SET info = ? WHERE name = ?", (info, name)
+            ).rowcount > 0
+        self._reload_gallery()
+        return changed
+
     def delete_person(self, name):
         with self._connect() as conn:
             cur = conn.execute("DELETE FROM people WHERE name = ?", (name,))
@@ -177,6 +184,8 @@ class FaceService:
                         best_per_person[int(pid)] = float(s)
                 pid, score = max(best_per_person.items(), key=lambda kv: kv[1])
                 entry["score"] = round(score, 4)
+                # closest person even when below the threshold (used for threshold tuning)
+                entry["best_name"] = self._people[pid][0]
                 if score >= MATCH_THRESHOLD:
                     name, info = self._people[pid]
                     entry.update(known=True, name=name, info=info)

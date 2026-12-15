@@ -15,6 +15,9 @@ public class QuestPassthroughManager : MonoBehaviour
     private CameraDevice _cameraDevice;
     private CapturePipeline<ContinuousCaptureSession> _sessionPipeline;
 
+    /// <summary>Short description of what the camera is doing; FaceScanner shows it on the HUD.</summary>
+    public string StatusMessage { get; private set; } = "Not started";
+
     // The current passthrough frame
     public RenderTexture CurrentFrame =>
         _sessionPipeline != null ? _sessionPipeline.TextureConverter.FrameRenderTexture : null;
@@ -27,12 +30,18 @@ public class QuestPassthroughManager : MonoBehaviour
 
     void LogError(string msg) => Debug.LogError("[QuestPassthroughManager] " + msg);
 
+    void SetStatus(string msg)
+    {
+        StatusMessage = msg;
+        Log(msg);
+    }
+
     private void Start()
     {
 #if UNITY_ANDROID && !UNITY_EDITOR
         StartCoroutine(InitPassthroughCoroutine());
 #else
-        Log("Skipping passthrough init (not running on Quest device build).");
+        SetStatus("Not running on a headset build");
 #endif
     }
 
@@ -52,21 +61,38 @@ public class QuestPassthroughManager : MonoBehaviour
 
     private System.Collections.IEnumerator InitPassthroughCoroutine()
     {
-        Log("InitPassthroughCoroutine starting");
+        SetStatus("Starting camera setup");
 
         // 1) Device support
         if (!CameraSupport.IsSupported)
         {
             LogError("Device does not support the Passthrough Camera API!");
+            SetStatus("Passthrough Camera API not supported (is Horizon OS up to date?)");
             yield break;
         }
 
-        // 2) Permission
+        // 2) Permission: ask, then WAIT for the answer instead of giving up
+        //    (the original version returned right after asking, so the camera
+        //    never started until the app was restarted).
         if (!Permission.HasUserAuthorizedPermission(UCameraManager.HeadsetCameraPermission))
         {
-            Log("Requesting headset camera permission");
+            SetStatus("Asking for camera permission");
             Permission.RequestUserPermission(UCameraManager.HeadsetCameraPermission);
-            yield break;
+
+            float waited = 0f;
+            while (waited < 30f &&
+                   !Permission.HasUserAuthorizedPermission(UCameraManager.HeadsetCameraPermission))
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            if (!Permission.HasUserAuthorizedPermission(UCameraManager.HeadsetCameraPermission))
+            {
+                LogError("Headset camera permission was not granted");
+                SetStatus("Camera permission not granted (turn on Headset cameras in the app's permissions)");
+                yield break;
+            }
         }
 
         // 3) Get camera info (left eye)
@@ -74,6 +100,7 @@ public class QuestPassthroughManager : MonoBehaviour
         if (currentCamera == null)
         {
             LogError("No camera available!");
+            SetStatus("No camera available");
             yield break;
         }
 
@@ -87,10 +114,12 @@ public class QuestPassthroughManager : MonoBehaviour
         Log($"Using resolution {highestResolution.width}x{highestResolution.height}");
 
         // 5) Open camera
+        SetStatus("Opening camera");
         _cameraDevice = UCameraManager.Instance.OpenCamera(currentCamera);
         if (_cameraDevice == null)
         {
             LogError("Could not open camera!");
+            SetStatus("Could not open camera");
             yield break;
         }
 
@@ -100,16 +129,19 @@ public class QuestPassthroughManager : MonoBehaviour
         if (_cameraDevice.CurrentState != NativeWrapperState.Opened)
         {
             LogError("Camera failed to open. Disposing...");
+            SetStatus("Camera failed to open");
             yield return _cameraDevice.DisposeAsync().Yield();
             _cameraDevice = null;
             yield break;
         }
 
         // 6) Create continuous capture session
+        SetStatus("Starting capture session");
         _sessionPipeline = _cameraDevice.CreateContinuousCaptureSession(highestResolution);
         if (_sessionPipeline == null)
         {
             LogError("Could not create capture session!");
+            SetStatus("Could not create capture session");
             yield return _cameraDevice.DisposeAsync().Yield();
             _cameraDevice = null;
             yield break;
@@ -121,6 +153,7 @@ public class QuestPassthroughManager : MonoBehaviour
         if (_sessionPipeline.CaptureSession.CurrentState != NativeWrapperState.Opened)
         {
             LogError("Capture session failed to open. Disposing...");
+            SetStatus("Capture session failed to open");
             yield return _sessionPipeline.DisposeAsync().Yield();
             yield return _cameraDevice.DisposeAsync().Yield();
             _sessionPipeline = null;
@@ -128,7 +161,7 @@ public class QuestPassthroughManager : MonoBehaviour
             yield break;
         }
 
-        Log("Passthrough camera is running.");
+        SetStatus("Camera running");
 
         // 7) Hook the live frame texture into any debug RawImage (world-space or screen-space)
         if (debugRawImage != null)

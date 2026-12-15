@@ -1,0 +1,5 @@
+photo,truth,face_found,predicted,closest_enrolled,similarity
+eval_factors\angles\known\RobertDowneyJr\rdj1.jpg,RobertDowneyJr,yes,Robert Downey Jr.,Robert Downey Jr.,0.5688
+eval_factors\angles\known\RobertDowneyJr\rdj2.jpg,RobertDowneyJr,yes,Robert Downey Jr.,Robert Downey Jr.,0.7135
+eval_factors\angles\known\RobertDowneyJr\rdj3.jpg,RobertDowneyJr,yes,Robert Downey Jr.,Robert Downey Jr.,0.5691
+eval_factors\angles\known\RobertDowneyJr\rdj4.jpg,RobertDowneyJr,yes,Robert Downey Jr.,Robert Downey Jr.,0.5085
